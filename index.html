@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Rally Annotator — Badminton Clip Tagger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0d0c;
+    --bg2:#121514;
+    --panel:#161a18;
+    --panel2:#1c211f;
+    --line:#2a312e;
+    --line2:#384039;
+    --ink:#e8efe9;
+    --muted:#8a9690;
+    --faint:#5c655f;
+    --lime:#c9ff35;
+    --lime-dim:#9bc428;
+    --red:#ff5b54;
+    --amber:#ffb23e;
+    --shadow:0 18px 40px -22px rgba(0,0,0,.9);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 85% -10%, rgba(201,255,53,.06), transparent 60%),
+      repeating-linear-gradient(0deg, transparent, transparent 38px, rgba(255,255,255,.012) 38px, rgba(255,255,255,.012) 39px),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Bricolage Grotesque", system-ui, sans-serif;
+    font-size:15px; line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:"JetBrains Mono", ui-monospace, monospace}
+  a{color:var(--lime)}
+
+  header{
+    padding:20px 26px; border-bottom:1px solid var(--line);
+    display:flex; align-items:baseline; gap:16px; flex-wrap:wrap;
+    background:linear-gradient(180deg, var(--bg2), transparent);
+  }
+  header h1{
+    margin:0; font-weight:800; font-size:24px; letter-spacing:-.02em;
+  }
+  header h1 .dot{color:var(--lime)}
+  header .sub{color:var(--muted); font-size:13px}
+  header .badge{
+    margin-left:auto; font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--bg); background:var(--lime); padding:5px 10px; border-radius:999px; font-weight:800;
+  }
+
+  .wrap{display:grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); gap:22px; padding:22px 26px 60px; max-width:1500px; margin:0 auto}
+  @media(max-width:980px){ .wrap{grid-template-columns:1fr} }
+
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:var(--shadow)}
+  .panel .hd{padding:13px 16px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:10px}
+  .panel .hd h2{margin:0; font-size:13px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:700}
+  .panel .bd{padding:16px}
+
+  /* URL bar */
+  .urlrow{display:flex; gap:10px}
+  input[type=text], input[type=number], select, textarea{
+    width:100%; background:var(--bg2); border:1px solid var(--line2); color:var(--ink);
+    border-radius:9px; padding:10px 12px; font-family:inherit; font-size:14px; outline:none;
+  }
+  input:focus, select:focus, textarea:focus{border-color:var(--lime-dim); box-shadow:0 0 0 3px rgba(201,255,53,.12)}
+  label{display:block; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--faint); margin:0 0 6px; font-weight:700}
+
+  button{
+    font-family:inherit; cursor:pointer; border-radius:9px; border:1px solid var(--line2);
+    background:var(--panel2); color:var(--ink); padding:10px 14px; font-size:14px; font-weight:600;
+    transition:transform .06s ease, background .15s ease, border-color .15s ease;
+  }
+  button:hover{border-color:var(--lime-dim)}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--lime); color:#0a0c08; border-color:var(--lime); font-weight:800}
+  button.primary:hover{filter:brightness(1.05)}
+  button.ghost{background:transparent}
+  button.danger{color:var(--red); border-color:#4a2a2a}
+  button.danger:hover{background:#241616}
+  button.sm{padding:6px 10px; font-size:12.5px}
+  button:disabled{opacity:.4; cursor:not-allowed}
+
+  /* Player */
+  #playerBox{position:relative; aspect-ratio:16/9; background:#000; border-radius:11px; overflow:hidden; border:1px solid var(--line)}
+  #player{width:100%; height:100%}
+  .playerEmpty{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--faint); text-align:center; padding:24px; font-size:14px}
+  .scrub{display:flex; gap:10px; align-items:center; margin-top:12px; flex-wrap:wrap}
+  .scrub .now{font-size:13px; color:var(--muted)}
+  .scrub .now b{color:var(--lime)}
+
+  /* time capture */
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:12px}
+  .grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px}
+  .capfield{display:flex; gap:8px}
+  .capfield input{font-family:"JetBrains Mono",monospace; letter-spacing:.02em}
+  .capfield button{white-space:nowrap}
+
+  .players{display:grid; grid-template-columns:1fr; gap:10px; margin-top:6px}
+  .pl{display:flex; align-items:center; gap:10px; background:var(--bg2); border:1px solid var(--line2); border-radius:10px; padding:8px 10px}
+  .pl .tag{font-size:10px; letter-spacing:.14em; text-transform:uppercase; font-weight:800; padding:3px 8px; border-radius:6px; white-space:nowrap}
+  .pl.top .tag{background:rgba(201,255,53,.16); color:var(--lime)}
+  .pl.bot .tag{background:rgba(255,178,62,.16); color:var(--amber)}
+  .pl input{border:none; background:transparent; padding:6px 2px}
+  .pl input:focus{box-shadow:none}
+
+  .hint{font-size:12px; color:var(--faint); margin-top:8px}
+
+  .addrow{display:flex; gap:10px; margin-top:16px}
+  .addrow .primary{flex:1}
+
+  /* timeline */
+  .timeline{margin-top:4px}
+  .tlbar{position:relative; height:30px; background:var(--bg2); border:1px solid var(--line2); border-radius:8px; overflow:hidden}
+  .tlbar .seg{position:absolute; top:0; bottom:0; background:linear-gradient(180deg,var(--lime),var(--lime-dim)); opacity:.8; border-left:1px solid #0a0c08; border-right:1px solid #0a0c08}
+  .tlbar .seg:hover{opacity:1; cursor:pointer}
+  .tlmeta{display:flex; justify-content:space-between; color:var(--faint); font-size:11px; margin-top:5px}
+
+  /* rally list */
+  .stats{display:flex; gap:18px; padding:0 4px 12px; color:var(--muted); font-size:13px}
+  .stats b{color:var(--ink)}
+  .rally{border:1px solid var(--line); border-radius:11px; padding:12px; margin-bottom:10px; background:var(--panel2)}
+  .rally .r-top{display:flex; justify-content:space-between; gap:10px; align-items:flex-start}
+  .rally .r-title{font-weight:700; font-size:14px}
+  .rally .r-vid{color:var(--faint); font-size:11.5px; margin-top:2px; word-break:break-all}
+  .rally .r-time{font-size:13px; color:var(--lime)}
+  .rally .r-mid{display:flex; flex-wrap:wrap; gap:6px; margin:9px 0}
+  .chip{font-size:11px; padding:3px 9px; border-radius:999px; background:var(--bg2); border:1px solid var(--line2); color:var(--muted)}
+  .chip.cat{color:var(--lime); border-color:#3c4a1f}
+  .rally .r-act{display:flex; gap:7px; flex-wrap:wrap}
+  .embedline{margin-top:9px; font-size:11px; background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:7px 9px; color:var(--muted); word-break:break-all}
+  .empty{color:var(--faint); text-align:center; padding:30px 10px; font-size:13px}
+
+  .exportbar{display:flex; gap:10px; flex-wrap:wrap}
+  .toast{position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--lime); color:#0a0c08; font-weight:700; padding:10px 18px; border-radius:999px; opacity:0; transition:all .25s ease; pointer-events:none; z-index:50; font-size:13.5px}
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+
+  details.help{margin-top:14px; border:1px solid var(--line); border-radius:10px; background:var(--bg2)}
+  details.help summary{cursor:pointer; padding:11px 14px; font-size:13px; color:var(--muted); font-weight:600; list-style:none}
+  details.help summary::-webkit-details-marker{display:none}
+  details.help[open] summary{border-bottom:1px solid var(--line)}
+  details.help .hbody{padding:12px 14px; font-size:13px; color:var(--muted)}
+  details.help kbd{font-family:"JetBrains Mono",monospace; background:var(--panel2); border:1px solid var(--line2); border-radius:5px; padding:1px 6px; font-size:11.5px; color:var(--ink)}
+  .warn{font-size:12px; color:var(--amber); margin-top:8px; display:none}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Rally Annotator <span class="dot">●</span></h1>
+  <span class="sub">scrub → grab cue points → tag players → export clips</span>
+  <span class="badge">Badminton</span>
+</header>
+
+<div class="wrap">
+
+  <!-- LEFT: player + form -->
+  <section class="panel" style="align-self:start">
+    <div class="hd"><h2>① Source video</h2></div>
+    <div class="bd">
+      <div class="urlrow">
+        <input type="text" id="urlInput" placeholder="Paste any YouTube link (watch, youtu.be, shorts, embed)…">
+        <button class="primary" id="loadBtn">Load</button>
+      </div>
+      <div class="grid3" style="margin-top:12px">
+        <div><label>Match title</label><input type="text" id="vidTitle" placeholder="e.g. Sindhu vs Okuhara"></div>
+        <div><label>Event</label><input type="text" id="vidEvent" placeholder="2017 World Champs F"></div>
+        <div><label>Year</label><input type="text" id="vidYear" placeholder="2017"></div>
+      </div>
+
+      <div id="playerBox" style="margin-top:14px">
+        <div id="player"></div>
+        <div class="playerEmpty" id="playerEmpty">Load a video to begin annotating.</div>
+      </div>
+
+      <div class="scrub">
+        <button class="sm ghost" id="playBtn">▶ Play / Pause</button>
+        <button class="sm ghost" id="back5">⟲ −5s</button>
+        <button class="sm ghost" id="fwd5">+5s ⟳</button>
+        <span class="now mono">t = <b id="nowTime">0:00</b></span>
+      </div>
+      <div class="warn" id="apiWarn">⚠ <b>Player blocked (likely YouTube Error 153).</b> This happens in the inline preview and when opening the file directly (file://), because YouTube now requires a real web origin. Fix: serve it over <span class="mono">http://localhost</span> — see “How to run this so video works” below. Manual timestamp entry works regardless.</div>
+
+      <div class="hd" style="border:none; padding:18px 0 6px"><h2>② Mark the rally</h2></div>
+
+      <div class="grid2">
+        <div>
+          <label>Start</label>
+          <div class="capfield">
+            <input type="text" id="startTime" class="mono" placeholder="0:00" value="">
+            <button class="sm" id="grabStart" title="Grab current player time">⤓ Grab</button>
+          </div>
+        </div>
+        <div>
+          <label>End</label>
+          <div class="capfield">
+            <input type="text" id="endTime" class="mono" placeholder="0:00" value="">
+            <button class="sm" id="grabEnd" title="Grab current player time">⤓ Grab</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="players">
+        <div class="pl top"><span class="tag">Top</span><input type="text" id="topPlayer" placeholder="Top-of-screen player"></div>
+        <div class="pl bot"><span class="tag">Bottom</span><input type="text" id="botPlayer" placeholder="Bottom-of-screen player"></div>
+      </div>
+
+      <div class="grid2" style="margin-top:12px">
+        <div>
+          <label>Category</label>
+          <select id="category">
+            <option value="">— pick —</option>
+            <optgroup label="Physical">
+              <option>Endurance / marathon rally</option>
+              <option>Recovery footwork</option>
+              <option>Explosive speed</option>
+              <option>Vertical power</option>
+              <option>Wrist / forearm power</option>
+            </optgroup>
+            <optgroup label="Skill / technique">
+              <option>Deception &amp; hold</option>
+              <option>Slice / reverse-slice drop</option>
+              <option>Net play (tumble / kill)</option>
+              <option>Interception at the T</option>
+              <option>Defensive block &amp; redirect</option>
+            </optgroup>
+            <optgroup label="Tactical pattern">
+              <option>Smash → net-kill follow</option>
+              <option>Cross-court clear trap</option>
+              <option>Drive–drive–lift (doubles)</option>
+              <option>Body smash &amp; evade</option>
+              <option>Defense-to-offense counter</option>
+              <option>Patience grind</option>
+            </optgroup>
+            <optgroup label="Match context">
+              <option>Game / match point</option>
+              <option>Decider sequence</option>
+              <option>Comeback / momentum swing</option>
+            </optgroup>
+          </select>
+        </div>
+        <div>
+          <label>Shot types (comma-sep)</label>
+          <input type="text" id="shotTypes" placeholder="jump smash, net tumble, cross drop">
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <label>Notes</label>
+        <textarea id="notes" rows="2" placeholder="What's worth learning here?"></textarea>
+      </div>
+
+      <div class="addrow">
+        <button class="primary" id="addBtn">＋ Add rally</button>
+        <button class="ghost" id="previewBtn" title="Play just this segment">▶ Preview segment</button>
+        <button class="ghost" id="clearForm">Clear</button>
+      </div>
+
+      <details class="help">
+        <summary>⌨ Shortcuts &amp; tips</summary>
+        <div class="hbody">
+          <p style="margin:.2em 0"><kbd>[</kbd> grab start &nbsp; <kbd>]</kbd> grab end &nbsp; <kbd>p</kbd> preview segment &nbsp; <kbd>k</kbd> play/pause</p>
+          <p style="margin:.6em 0 .2em">Timecodes accept <b>0:00</b>, <b>1:23</b>, <b>1:02:45</b>, or raw seconds like <b>83.5</b>. Player &amp; event auto-carry to your next rally on the same video.</p>
+        </div>
+      </details>
+
+      <details class="help">
+        <summary>▶ How to run this so the video actually plays (fixes Error 153)</summary>
+        <div class="hbody">
+          <p style="margin:.2em 0">YouTube now refuses to embed unless the page has a real web origin. <b>file://</b> and the inline preview don't, so you must serve the file over <span class="mono">http://localhost</span>. Pick one:</p>
+          <p style="margin:.7em 0 .2em"><b>Python</b> (already on most Macs/Linux):</p>
+          <p class="mono" style="margin:.2em 0; font-size:12px">cd <i>folder-with-this-file</i><br>python3 -m http.server 8000</p>
+          <p style="margin:.2em 0">…then open <span class="mono">http://localhost:8000/rally_annotator.html</span></p>
+          <p style="margin:.7em 0 .2em"><b>Node:</b> <span class="mono">npx serve</span> in the folder, then open the URL it prints.</p>
+          <p style="margin:.7em 0 .2em"><b>VS Code:</b> install the “Live Server” extension → right-click the file → <i>Open with Live Server</i>.</p>
+          <p style="margin:.7em 0 .2em"><b>No server?</b> Keep the match playing in a normal YouTube tab, read the time off it, and type cue points into the Start/End fields by hand — every other feature (tagging, timeline, export, embed URLs) works fine offline.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- RIGHT: timeline + list + export -->
+  <section style="display:flex; flex-direction:column; gap:22px">
+
+    <div class="panel">
+      <div class="hd"><h2>Timeline · current video</h2></div>
+      <div class="bd">
+        <div class="timeline">
+          <div class="tlbar" id="tlbar"><div class="empty" style="padding:5px;font-size:11px" id="tlempty">no video</div></div>
+          <div class="tlmeta"><span class="mono" id="tlstart">0:00</span><span id="tllabel">duration —</span><span class="mono" id="tlend">0:00</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="flex:1">
+      <div class="hd">
+        <h2>③ Tagged rallies</h2>
+        <button class="sm ghost" id="importBtn" style="margin-left:auto">⤒ Import JSON</button>
+        <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+      </div>
+      <div class="bd">
+        <div class="stats">
+          <span>Total <b id="statCount">0</b></span>
+          <span>Total clip time <b id="statDur" class="mono">0:00</b></span>
+          <span>Videos <b id="statVids">0</b></span>
+        </div>
+        <div id="rallyList"><div class="empty">No rallies yet. Mark one on the left and hit <b>Add rally</b>.</div></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="hd"><h2>④ Export</h2></div>
+      <div class="bd">
+        <div class="exportbar">
+          <button class="primary" id="expJson">⤓ JSON</button>
+          <button class="primary" id="expCsv">⤓ CSV</button>
+          <button class="ghost" id="copyJson">⧉ Copy JSON</button>
+          <button class="danger ghost sm" id="clearAll" style="margin-left:auto">Clear all</button>
+        </div>
+        <p class="hint">CSV/JSON include a ready-to-use <b class="mono">embed_url</b> (e.g. <span class="mono">…/embed/ID?start=83&amp;end=110</span>) — drop it straight into your replay app's iframe and the clip auto-stops at the end cue.</p>
+      </div>
+    </div>
+
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+(function(){
+  "use strict";
+
+  // ---------- state ----------
+  var rallies = [];
+  var current = { id:null, url:"", title:"", event:"", year:"" };
+  var editingId = null;
+  var player = null, apiReady = false, playerReady = false;
+  var nowTimer = null;
+
+  var $ = function(id){ return document.getElementById(id); };
+
+  // ---------- helpers ----------
+  function parseVideoId(url){
+    if(!url) return null;
+    url = url.trim();
+    var m;
+    m = url.match(/[?&]v=([A-Za-z0-9_-]{11})/); if(m) return m[1];
+    m = url.match(/youtu\.be\/([A-Za-z0-9_-]{11})/); if(m) return m[1];
+    m = url.match(/\/shorts\/([A-Za-z0-9_-]{11})/); if(m) return m[1];
+    m = url.match(/\/embed\/([A-Za-z0-9_-]{11})/); if(m) return m[1];
+    m = url.match(/^([A-Za-z0-9_-]{11})$/); if(m) return m[1];
+    return null;
+  }
+  function fmt(sec){
+    if(sec==null || isNaN(sec)) return "0:00";
+    sec = Math.max(0, sec);
+    var h = Math.floor(sec/3600), m = Math.floor((sec%3600)/60), s = Math.floor(sec%60);
+    var p = function(n){ return (n<10?"0":"")+n; };
+    return h>0 ? h+":"+p(m)+":"+p(s) : m+":"+p(s);
+  }
+  function parseTime(str){
+    if(str==null) return NaN;
+    str = (""+str).trim(); if(!str) return NaN;
+    if(/^\d+(\.\d+)?$/.test(str)) return parseFloat(str);
+    var parts = str.split(":").map(function(x){return parseFloat(x);});
+    if(parts.some(isNaN)) return NaN;
+    var s=0; for(var i=0;i<parts.length;i++){ s = s*60 + parts[i]; }
+    return s;
+  }
+  function toast(msg){
+    var t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(t._t); t._t = setTimeout(function(){ t.classList.remove("show"); }, 1600);
+  }
+  function uid(){ return "r"+Date.now().toString(36)+Math.floor(Math.random()*1e4).toString(36); }
+  function embedUrl(vid, st, en){
+    return "https://www.youtube.com/embed/"+vid+"?start="+Math.floor(st)+"&end="+Math.ceil(en)+"&autoplay=1&rel=0";
+  }
+
+  // ---------- YouTube API ----------
+  window.onYouTubeIframeAPIReady = function(){ apiReady = true; };
+  // fallback warning if API never loads
+  setTimeout(function(){ if(!apiReady){ $("apiWarn").style.display="block"; } }, 4000);
+
+  function ensurePlayer(vid, cb){
+    if(!apiReady){ $("apiWarn").style.display="block"; if(cb) cb(false); return; }
+    $("playerEmpty").style.display = "none";
+    if(player){
+      player.loadVideoById(vid);
+      if(cb) cb(true); return;
+    }
+    var pv = { rel:0, modestbranding:1, playsinline:1 };
+    // Only send origin on a real web host; on file:// / null-origin it makes 153 worse
+    if(location.protocol === "http:" || location.protocol === "https:"){
+      pv.origin = location.origin;
+    }
+    player = new YT.Player("player", {
+      videoId: vid,
+      playerVars: pv,
+      events: {
+        onReady: function(){
+          playerReady = true;
+          $("apiWarn").style.display = "none";
+          startNowTimer();
+          if(cb) cb(true);
+        },
+        onError: function(e){
+          var map = {2:"invalid video ID", 5:"HTML5 player error",
+                     100:"video not found / removed", 101:"embedding disabled by the uploader",
+                     150:"embedding disabled by the uploader", 153:"YouTube blocked the embed (no valid origin)"};
+          var why = map[e.data] || ("error "+e.data);
+          if(e.data===153 || e.data===101 || e.data===150){ $("apiWarn").style.display="block"; }
+          toast("Player: "+why);
+        }
+      }
+    });
+  }
+  function startNowTimer(){
+    if(nowTimer) return;
+    nowTimer = setInterval(function(){
+      if(player && playerReady && player.getCurrentTime){
+        try{ $("nowTime").textContent = fmt(player.getCurrentTime()); }catch(e){}
+      }
+    }, 250);
+  }
+  function getNow(){
+    try{ return (player && playerReady) ? player.getCurrentTime() : NaN; }catch(e){ return NaN; }
+  }
+
+  // ---------- load video ----------
+  function loadVideo(){
+    var url = $("urlInput").value;
+    var vid = parseVideoId(url);
+    if(!vid){ toast("Couldn't read a YouTube ID from that link"); return; }
+    current.id = vid;
+    current.url = "https://www.youtube.com/watch?v="+vid;
+    current.title = $("vidTitle").value.trim();
+    current.event = $("vidEvent").value.trim();
+    current.year  = $("vidYear").value.trim();
+    ensurePlayer(vid, function(ok){
+      if(ok) toast("Video loaded");
+    });
+    renderTimeline();
+  }
+
+  // ---------- form / rallies ----------
+  function readForm(){
+    var st = parseTime($("startTime").value);
+    var en = parseTime($("endTime").value);
+    return {
+      videoId: current.id, videoUrl: current.url,
+      videoTitle: $("vidTitle").value.trim() || current.title,
+      event: $("vidEvent").value.trim(),
+      year: $("vidYear").value.trim(),
+      start: st, end: en,
+      topPlayer: $("topPlayer").value.trim(),
+      botPlayer: $("botPlayer").value.trim(),
+      category: $("category").value,
+      shotTypes: $("shotTypes").value.trim(),
+      notes: $("notes").value.trim()
+    };
+  }
+  function addOrUpdate(){
+    if(!current.id){ toast("Load a video first"); return; }
+    var d = readForm();
+    if(isNaN(d.start) || isNaN(d.end)){ toast("Need valid start & end times"); return; }
+    if(d.end <= d.start){ toast("End must be after start"); return; }
+
+    if(editingId){
+      var idx = rallies.findIndex(function(r){return r.id===editingId;});
+      if(idx>-1){ rallies[idx] = Object.assign(rallies[idx], d); }
+      editingId = null; $("addBtn").textContent = "＋ Add rally";
+      toast("Rally updated");
+    }else{
+      d.id = uid();
+      rallies.push(d);
+      toast("Rally added ("+fmt(d.start)+"–"+fmt(d.end)+")");
+    }
+    // carry context, clear rally-specific fields
+    $("startTime").value=""; $("endTime").value=""; $("shotTypes").value=""; $("notes").value="";
+    $("category").value="";
+    render();
+  }
+  function editRally(id){
+    var r = rallies.find(function(x){return x.id===id;}); if(!r) return;
+    editingId = id;
+    $("vidTitle").value = r.videoTitle||""; $("vidEvent").value=r.event||""; $("vidYear").value=r.year||"";
+    $("startTime").value = fmt(r.start); $("endTime").value = fmt(r.end);
+    $("topPlayer").value = r.topPlayer||""; $("botPlayer").value = r.botPlayer||"";
+    $("category").value = r.category||""; $("shotTypes").value = r.shotTypes||""; $("notes").value = r.notes||"";
+    $("addBtn").textContent = "✔ Update rally";
+    if(r.videoId && r.videoId!==current.id){ $("urlInput").value = r.videoUrl; loadVideo(); }
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
+  function deleteRally(id){
+    rallies = rallies.filter(function(x){return x.id!==id;});
+    render();
+  }
+  function previewSeg(st, en){
+    if(!current.id){ toast("Load a video first"); return; }
+    if(isNaN(st)||isNaN(en)||en<=st){ toast("Set a valid start/end first"); return; }
+    if(player && playerReady){
+      player.loadVideoById({ videoId: current.id, startSeconds: st, endSeconds: en });
+      player.playVideo();
+    }else{
+      window.open(embedUrl(current.id, st, en), "_blank");
+    }
+  }
+
+  // ---------- render ----------
+  function render(){ renderList(); renderStats(); renderTimeline(); }
+
+  function renderList(){
+    var box = $("rallyList");
+    if(!rallies.length){ box.innerHTML = '<div class="empty">No rallies yet. Mark one on the left and hit <b>Add rally</b>.</div>'; return; }
+    box.innerHTML = "";
+    rallies.slice().reverse().forEach(function(r){
+      var el = document.createElement("div");
+      el.className = "rally";
+      var matchup = (r.topPlayer||r.botPlayer) ? (r.topPlayer||"?")+" △ / ▽ "+(r.botPlayer||"?") : "—";
+      var chips = "";
+      if(r.category) chips += '<span class="chip cat">'+esc(r.category)+'</span>';
+      (r.shotTypes||"").split(",").map(function(s){return s.trim();}).filter(Boolean).forEach(function(s){
+        chips += '<span class="chip">'+esc(s)+'</span>';
+      });
+      el.innerHTML =
+        '<div class="r-top">'+
+          '<div><div class="r-title">'+esc(r.videoTitle||"(untitled)")+'</div>'+
+          '<div class="r-vid">'+esc(matchup)+'</div></div>'+
+          '<div class="r-time mono">'+fmt(r.start)+'–'+fmt(r.end)+'<br><span style="color:var(--faint);font-size:11px">'+fmt(r.end-r.start)+' long</span></div>'+
+        '</div>'+
+        (chips?'<div class="r-mid">'+chips+'</div>':'')+
+        (r.notes?'<div class="r-vid" style="color:var(--muted);margin-bottom:6px">“'+esc(r.notes)+'”</div>':'')+
+        '<div class="r-act">'+
+          '<button class="sm" data-act="play" data-id="'+r.id+'">▶ Preview</button>'+
+          '<button class="sm ghost" data-act="copy" data-id="'+r.id+'">⧉ Embed URL</button>'+
+          '<button class="sm ghost" data-act="edit" data-id="'+r.id+'">✎ Edit</button>'+
+          '<button class="sm danger" data-act="del" data-id="'+r.id+'">✕</button>'+
+        '</div>'+
+        '<div class="embedline mono">'+esc(embedUrl(r.videoId, r.start, r.end))+'</div>';
+      box.appendChild(el);
+    });
+  }
+  function renderStats(){
+    $("statCount").textContent = rallies.length;
+    var tot = rallies.reduce(function(a,r){return a+(r.end-r.start);},0);
+    $("statDur").textContent = fmt(tot);
+    var vids = {}; rallies.forEach(function(r){ if(r.videoId) vids[r.videoId]=1; });
+    $("statVids").textContent = Object.keys(vids).length;
+  }
+  function renderTimeline(){
+    var bar = $("tlbar");
+    var dur = 0;
+    try{ if(player && playerReady && player.getDuration) dur = player.getDuration(); }catch(e){}
+    var mine = rallies.filter(function(r){ return r.videoId===current.id; });
+    if(!current.id){ bar.innerHTML='<div class="empty" style="padding:5px;font-size:11px">no video</div>'; $("tllabel").textContent="duration —"; $("tlend").textContent="0:00"; return; }
+    bar.innerHTML = "";
+    if(dur>0){
+      $("tllabel").textContent = "duration "+fmt(dur);
+      $("tlend").textContent = fmt(dur);
+      mine.forEach(function(r){
+        var seg = document.createElement("div");
+        seg.className="seg";
+        seg.style.left = (r.start/dur*100)+"%";
+        seg.style.width = Math.max(0.6,(r.end-r.start)/dur*100)+"%";
+        seg.title = (r.videoTitle||"")+" "+fmt(r.start)+"–"+fmt(r.end);
+        seg.onclick = function(){ previewSeg(r.start, r.end); };
+        bar.appendChild(seg);
+      });
+      if(!mine.length){ bar.innerHTML='<div class="empty" style="padding:5px;font-size:11px">no rallies on this video yet</div>'; }
+    }else{
+      $("tllabel").textContent = mine.length+" rallies (load player for scaled view)";
+      $("tlend").textContent="—";
+      bar.innerHTML = mine.length? '<div class="empty" style="padding:5px;font-size:11px">'+mine.length+' rallies marked</div>' : '<div class="empty" style="padding:5px;font-size:11px">no rallies on this video yet</div>';
+    }
+  }
+  function esc(s){ return (""+s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+  // refresh timeline once duration becomes available
+  setInterval(renderTimeline, 1500);
+
+  // ---------- export ----------
+  function buildRow(r){
+    return {
+      id: r.id,
+      video_title: r.videoTitle||"",
+      youtube_url: r.videoUrl||"",
+      video_id: r.videoId||"",
+      event: r.event||"",
+      year: r.year||"",
+      top_player: r.topPlayer||"",
+      bottom_player: r.botPlayer||"",
+      category: r.category||"",
+      shot_types: r.shotTypes||"",
+      cue_start_sec: +(r.start.toFixed(2)),
+      cue_end_sec: +(r.end.toFixed(2)),
+      cue_start_hms: fmt(r.start),
+      cue_end_hms: fmt(r.end),
+      duration_sec: +((r.end-r.start).toFixed(2)),
+      embed_url: embedUrl(r.videoId, r.start, r.end),
+      notes: r.notes||""
+    };
+  }
+  function download(name, text, type){
+    var blob = new Blob([text], {type:type});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  }
+  function exportJson(){
+    if(!rallies.length){ toast("Nothing to export"); return; }
+    download("rallies.json", JSON.stringify(rallies.map(buildRow), null, 2), "application/json");
+    toast("JSON exported");
+  }
+  function csvCell(v){ v = (v==null?"":""+v); return '"'+v.replace(/"/g,'""')+'"'; }
+  function exportCsv(){
+    if(!rallies.length){ toast("Nothing to export"); return; }
+    var rows = rallies.map(buildRow);
+    var cols = Object.keys(rows[0]);
+    var out = [cols.join(",")];
+    rows.forEach(function(r){ out.push(cols.map(function(c){return csvCell(r[c]);}).join(",")); });
+    download("rallies.csv", out.join("\n"), "text/csv");
+    toast("CSV exported");
+  }
+  function copyJson(){
+    if(!rallies.length){ toast("Nothing to copy"); return; }
+    var txt = JSON.stringify(rallies.map(buildRow), null, 2);
+    navigator.clipboard && navigator.clipboard.writeText(txt).then(
+      function(){ toast("JSON copied"); },
+      function(){ toast("Copy failed — use ⤓ JSON"); }
+    );
+  }
+  function importJson(file){
+    var fr = new FileReader();
+    fr.onload = function(){
+      try{
+        var data = JSON.parse(fr.result);
+        if(!Array.isArray(data)) throw 0;
+        data.forEach(function(row){
+          rallies.push({
+            id: row.id || uid(),
+            videoId: row.video_id || parseVideoId(row.youtube_url||row.embed_url||""),
+            videoUrl: row.youtube_url || (row.video_id?("https://www.youtube.com/watch?v="+row.video_id):""),
+            videoTitle: row.video_title||"", event: row.event||"", year: row.year||"",
+            start: (row.cue_start_sec!=null)?+row.cue_start_sec:parseTime(row.cue_start_hms),
+            end: (row.cue_end_sec!=null)?+row.cue_end_sec:parseTime(row.cue_end_hms),
+            topPlayer: row.top_player||"", botPlayer: row.bottom_player||"",
+            category: row.category||"", shotTypes: row.shot_types||"", notes: row.notes||""
+          });
+        });
+        render(); toast("Imported "+data.length+" rallies");
+      }catch(e){ toast("That file isn't a valid rallies JSON"); }
+    };
+    fr.readAsText(file);
+  }
+
+  // ---------- wire up ----------
+  $("loadBtn").onclick = loadVideo;
+  $("urlInput").addEventListener("keydown", function(e){ if(e.key==="Enter") loadVideo(); });
+  $("grabStart").onclick = function(){ var t=getNow(); if(isNaN(t)){toast("Player not ready");return;} $("startTime").value=fmt(t); };
+  $("grabEnd").onclick   = function(){ var t=getNow(); if(isNaN(t)){toast("Player not ready");return;} $("endTime").value=fmt(t); };
+  $("addBtn").onclick = addOrUpdate;
+  $("clearForm").onclick = function(){ ["startTime","endTime","shotTypes","notes"].forEach(function(i){$(i).value="";}); $("category").value=""; editingId=null; $("addBtn").textContent="＋ Add rally"; };
+  $("previewBtn").onclick = function(){ previewSeg(parseTime($("startTime").value), parseTime($("endTime").value)); };
+  $("playBtn").onclick = function(){ if(!player||!playerReady)return; var s=player.getPlayerState(); (s===1)?player.pauseVideo():player.playVideo(); };
+  $("back5").onclick = function(){ if(player&&playerReady) player.seekTo(Math.max(0,getNow()-5),true); };
+  $("fwd5").onclick  = function(){ if(player&&playerReady) player.seekTo(getNow()+5,true); };
+
+  $("expJson").onclick = exportJson;
+  $("expCsv").onclick = exportCsv;
+  $("copyJson").onclick = copyJson;
+  $("clearAll").onclick = function(){ if(rallies.length && confirm("Delete all "+rallies.length+" rallies?")){ rallies=[]; render(); } };
+  $("importBtn").onclick = function(){ $("importFile").click(); };
+  $("importFile").onchange = function(e){ if(e.target.files[0]) importJson(e.target.files[0]); e.target.value=""; };
+
+  // list action delegation
+  $("rallyList").addEventListener("click", function(e){
+    var b = e.target.closest("button"); if(!b) return;
+    var id = b.getAttribute("data-id"), act = b.getAttribute("data-act");
+    var r = rallies.find(function(x){return x.id===id;}); if(!r) return;
+    if(act==="play"){ if(r.videoId!==current.id){ $("urlInput").value=r.videoUrl; loadVideo(); setTimeout(function(){previewSeg(r.start,r.end);},1200);} else previewSeg(r.start,r.end); }
+    if(act==="copy"){ var u=embedUrl(r.videoId,r.start,r.end); navigator.clipboard&&navigator.clipboard.writeText(u); toast("Embed URL copied"); }
+    if(act==="edit"){ editRally(id); }
+    if(act==="del"){ deleteRally(id); }
+  });
+
+  // keyboard shortcuts (ignore while typing)
+  document.addEventListener("keydown", function(e){
+    var tag = (e.target.tagName||"").toLowerCase();
+    if(tag==="input"||tag==="textarea"||tag==="select") return;
+    if(e.key==="["){ $("grabStart").click(); }
+    else if(e.key==="]"){ $("grabEnd").click(); }
+    else if(e.key==="p"){ $("previewBtn").click(); }
+    else if(e.key==="k"){ $("playBtn").click(); }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
